@@ -1,0 +1,328 @@
+{
+  "name": "Teste_4Blue",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "matricula-aluno",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -240,
+        -208
+      ],
+      "id": "a8077162-095e-4343-b2cd-6784a56b28d4",
+      "name": "Webhook",
+      "webhookId": "ddefc46a-33aa-4d63-be82-04df36c0aa4f"
+    },
+    {
+      "parameters": {
+        "jsCode": "const processedItems = [];\n\n// Lista de campos obrigatorios que cada item deve possuir\nconst requiredFields = [\n  \"nome_completo\",\n  \"email\",\n  \"telefone\",\n  \"data_nascimento\",\n  \"curso\"\n];\n\n// -------- funções utilitarias --------\n\n// Verifica se um valor está vazio ou nulo\nfunction isEmpty(value) {\n  return value === null || value === undefined || String(value).trim() === \"\";\n}\n\n// Formata o nome:\n// - coloca a primeira letra de cada palavra em maiúsculo\nfunction capitalizeName(name) {\n  return name\n    .trim()\n    .toLowerCase()\n    .split(/\\s+/)\n    .map(p => p.charAt(0).toUpperCase() + p.slice(1)) \n    .join(\" \"); \n}\n\n// Remove qualquer caractere que não seja numero do telefone\nfunction cleanPhone(phone) {\n  return phone.replace(/\\D/g, \"\");\n}\n\n// Converte data do formato brasileiro (DD/MM/AAAA)\nfunction convertDate(date) {\n  const [day, month, year] = date.split(\"/\");\n  return `${year}-${month.padStart(2,\"0\")}-${day.padStart(2,\"0\")}`;\n}\n\n// Valida o formato básico de um email\nfunction validateEmail(email) {\n  const regex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n  return regex.test(email);\n}\n\n// Normaliza o nome do curso:\nfunction normalizeCourse(course) {\n  return course.trim().toLowerCase()\n    .replace(/^./, c => c.toUpperCase());\n}\n\n// Verifica se o curso está dentro da lista de cursos permitidos\nfunction validateCourse(course) {\n  const allowed = [\"Tech\",\"Business\"];\n  return allowed.includes(course);\n}\n\n// -------- processamento --------\n\n// Percorre todos os itens recebidos\nfor (const item of items) {\n\n  const bodyArray = item.json.body || [];\n\n  for (const input of bodyArray){\n    let error = null;\n  \n    // valida campos obrigatórios\n    for (const field of requiredFields) {\n      if (isEmpty(input[field])) {\n        error = `Campo obrigatório ausente: ${field}`;\n        break;\n      }\n    }\n  \n    // Verifica se o email possui formato válido\n    if (!error && !validateEmail(input.email)) {\n      error = `Email inválido: ${input.email}`;\n    }\n  \n    // Normaliza o nome do curso antes da validação\n    const normalizedCourse = normalizeCourse(input.curso);\n  \n    // Verifica se o curso está dentro dos permitidos\n    if (!error && !validateCourse(normalizedCourse)) {\n      error = `Curso inválido: ${input.curso}`;\n    }\n  \n    if (!error) {\n      // Monta o objeto final com os dados tratados\n      const processedData = {\n        status: \"ok\",\n        nome: capitalizeName(input.nome_completo), \n        email: input.email.trim().toLowerCase(), \n        telefone: cleanPhone(input.telefone), \n        data_nascimento: convertDate(input.data_nascimento), \n        curso: normalizedCourse\n      };\n  \n      // Adiciona o item processado com sucesso ao array de saída\n      processedItems.push({ json: processedData });\n  \n    } else {\n      // Caso ocorra erro, retorna o erro e os dados originais\n      processedItems.push({\n        json: {\n          status: \"erro\",\n          erro: error,\n          dados_originais: input\n        }\n      });\n  \n    }\n  \n  }\n}\nreturn processedItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        -208
+      ],
+      "id": "1f2add28-ce00-4079-8857-b74c121ff9cf",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Switch - Verificacao de materias').item.json.email }}",
+        "subject": "Matricula",
+        "emailType": "text",
+        "message": "=\"Olá {{ $('Switch - Verificacao de materias').item.json.nome }}, sua matrícula no curso {{ $('Switch - Verificacao de materias').item.json.curso }} foi recebida com sucesso!",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1280,
+        -208
+      ],
+      "id": "682e80c4-4348-45e5-815a-12a531ce2710",
+      "name": "Send a message",
+      "webhookId": "5be55ecd-fe74-4908-976b-f7121f15187f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "LACmGbNUHd66LprG",
+          "name": "Gmail account 11"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.curso }}",
+                    "rightValue": "Tech",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7382ba37-1823-4c60-9024-763473db9f77"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1bfc9c17-c69e-440b-ac08-408f87f4f098",
+                    "leftValue": "={{ $json.curso }}",
+                    "rightValue": "Business",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
+      "position": [
+        464,
+        -224
+      ],
+      "id": "247cbca2-69ad-438c-a39c-60c36a4362ea",
+      "name": "Switch - Verificacao de materias"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "55cd622a-c081-46a3-b01c-536bf80f4455",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "novo",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        -224
+      ],
+      "id": "d51cc30b-797e-4b5b-81dd-bb9f6f59bd77",
+      "name": "If - Verificacao de novo cadastro em tech"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "509a7db4-83d8-47e2-9069-6ad12f9de2ec",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "erro",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        -208
+      ],
+      "id": "8a8275ab-b442-49af-8399-d8a955b0440d",
+      "name": "If - Verifica se o script encontrou algum erro"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO matriculas_tech (\"Nome\",\"Email\",\"Data_Nascimento\",\"Telefone\",\"Curso\")\nVALUES (\n'{{$json.nome}}',\n'{{$json.email}}',\n'{{$json.data_nascimento}}',\n'{{$json.telefone}}',\n'{{$json.curso}}'\n)\nON CONFLICT (\"Email\")\nDO NOTHING\nRETURNING 'novo' as status;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        736,
+        -336
+      ],
+      "id": "3cbefee8-29da-4bda-8a04-807082040a91",
+      "name": "SQL query - Inserindo na tabela matriculas_tech",
+      "credentials": {
+        "postgres": {
+          "id": "Z6mhxV0zeQWX5PeP",
+          "name": "Supabase Teste"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO matriculas_biz (\"Nome\",\"Email\",\"Data_Nascimento\",\"Telefone\",\"Curso\")\nVALUES (\n'{{$json.nome}}',\n'{{$json.email}}',\n'{{$json.data_nascimento}}',\n'{{$json.telefone}}',\n'{{$json.curso}}'\n)\nON CONFLICT (\"Email\")\nDO NOTHING\nRETURNING 'novo' as status;;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        736,
+        -128
+      ],
+      "id": "acf463da-2a40-4da1-b4ae-4ea5e3bfa6c7",
+      "name": "SQL query - Inserindo na tabela matriculas_biz",
+      "credentials": {
+        "postgres": {
+          "id": "Z6mhxV0zeQWX5PeP",
+          "name": "Supabase Teste"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If - Verifica se o script encontrou algum erro",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Switch - Verificacao de materias": {
+      "main": [
+        [
+          {
+            "node": "SQL query - Inserindo na tabela matriculas_tech",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SQL query - Inserindo na tabela matriculas_biz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Verificacao de novo cadastro em tech": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Verifica se o script encontrou algum erro": {
+      "main": [
+        [
+          {
+            "node": "Switch - Verificacao de materias",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "SQL query - Inserindo na tabela matriculas_tech": {
+      "main": [
+        [
+          {
+            "node": "If - Verificacao de novo cadastro em tech",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQL query - Inserindo na tabela matriculas_biz": {
+      "main": [
+        [
+          {
+            "node": "If - Verificacao de novo cadastro em tech",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "39bc63bb-5e6b-4415-bbe1-86d373cdcd47",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "dc0bcbaed5942825d40eb7dd9dcbb6ab0108046af92a3af9d5e04ea54a24a948"
+  },
+  "id": "bniiBDaniInFPI22",
+  "tags": []
+}
